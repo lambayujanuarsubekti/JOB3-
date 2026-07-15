@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pantau Cuaca • Weather App</title>
+
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        /* ========== ANIMASI ========== */
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in-up { animation: fadeInUp 0.5s ease-out forwards; }
+
+        @keyframes slowBounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-8px); }
+        }
+        .animate-slow-bounce { animation: slowBounce 2.5s ease-in-out infinite; }
+
+        @keyframes softPulse {
+            0%, 100% { opacity: 0.5; transform: scale(1); }
+            50% { opacity: 0.8; transform: scale(1.08); }
+        }
+        .animate-soft-pulse { animation: softPulse 6s ease-in-out infinite; }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .animate-spin-custom { animation: spin 0.8s linear infinite; }
+
+        @keyframes shimmer {
+            0% { background-position: -200% 0; }
+            100% { background-position: 200% 0; }
+        }
+        .shimmer-border {
+            background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.4) 50%, transparent 100%);
+            background-size: 200% 100%;
+            animation: shimmer 3s ease-in-out infinite;
+        }
+
+        /* ========== ORBS DEKORATIF ========== */
+        .orb { position: fixed; border-radius: 9999px; filter: blur(80px); pointer-events: none; z-index: 0; }
+        .orb-1 { width: 300px; height: 300px; top: -80px; left: -80px; }
+        .orb-2 { width: 250px; height: 250px; bottom: -60px; right: -60px; }
+        .orb-3 { width: 200px; height: 200px; top: 50%; left: 60%; }
+
+        /* ========== GLASS CARD ========== */
+        .glass-card {
+            background: rgba(255, 255, 255, 0.75);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.15), 0 0 0 1px rgba(255, 255, 255, 0.3) inset;
+        }
+
+        .metric-card { transition: all 0.25s ease; }
+        .metric-card:hover { transform: translateY(-4px); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.12); }
+
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(99, 102, 241, 0.4); border-radius: 20px; }
+    </style>
+</head>
+
+<body id="mainBody" class="min-h-screen flex items-center justify-center p-4 text-gray-800 transition-all duration-1000 ease-in-out" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+
+    <div class="orb orb-1 animate-soft-pulse" style="background: rgba(255,255,255,0.35); animation-delay: 0s;"></div>
+    <div class="orb orb-2 animate-soft-pulse" style="background: rgba(255,255,255,0.25); animation-delay: -2s;"></div>
+    <div class="orb orb-3 animate-soft-pulse" style="background: rgba(200,210,255,0.3); animation-delay: -4s;"></div>
+
+    <div class="relative z-10 w-full max-w-md my-8">
+        <div class="glass-card rounded-3xl p-6 sm:p-8 w-full relative overflow-hidden">
+            <div class="shimmer-border absolute top-0 left-0 right-0 h-[2px] rounded-full"></div>
+
+            <div class="text-center mb-6">
+                <h1 class="text-2xl sm:text-3xl font-extrabold bg-gradient-to-r from-indigo-700 via-violet-700 to-purple-700 bg-clip-text text-transparent">
+                    <i class="fa-solid fa-cloud-sun text-indigo-500 mr-2"></i>Pantau Cuaca
+                </h1>
+                <p class="text-xs text-gray-500 mt-1 tracking-wide">Data real-time dari OpenWeatherMap</p>
+            </div>
+
+            <div class="flex gap-0 mb-6">
+                <div class="relative flex-1">
+                    <i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
+                    <input type="text" id="cityInput" placeholder="Cari kota... (contoh: Jakarta)" aria-label="Masukkan nama kota" class="w-full pl-10 pr-4 py-3 rounded-l-2xl border border-gray-200 bg-white/80 focus:outline-none focus:ring-2 focus:ring-indigo-400 focus:border-transparent text-gray-800 placeholder-gray-400 transition-all duration-200 text-sm" />
+                </div>
+                <button id="searchBtn" aria-label="Cari cuaca" class="bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white px-5 py-3 rounded-r-2xl font-semibold transition-all duration-200 text-sm flex items-center gap-1 shadow-lg shadow-indigo-600/25">
+                    <i class="fa-solid fa-search"></i>
+                    <span class="hidden sm:inline">Cari</span>
+                </button>
+            </div>
+
+            <div id="loading" class="hidden text-center py-8">
+                <div class="inline-flex items-center justify-center w-14 h-14 rounded-full bg-indigo-100 mb-4">
+                    <i class="fa-solid fa-spinner animate-spin-custom text-indigo-600 text-2xl"></i>
+                </div>
+                <p class="text-indigo-800 font-medium text-sm">Mengambil data cuaca...</p>
+            </div>
+
+            <div id="errorMessage" class="hidden bg-red-50 border border-red-300 text-red-700 px-5 py-4 rounded-2xl mb-4 text-center animate-fade-in-up">
+                <i class="fa-solid fa-circle-exclamation text-red-500 text-xl mb-2 block"></i>
+                <p class="font-semibold text-sm">Ups! Terjadi kesalahan</p>
+                <p id="errorText" class="text-xs text-red-500 mt-1">Kota tidak ditemukan atau jaringan bermasalah.</p>
+            </div>
+
+            <div id="weatherResult" class="hidden animate-fade-in-up">
+                <div class="text-center mb-5">
+                    <h2 id="cityName" class="text-xl sm:text-2xl font-bold text-gray-900 tracking-tight">Jakarta, ID</h2>
+                    <p id="weatherDesc" class="text-gray-500 capitalize text-sm mt-0.5">Cerah Berawan</p>
+                </div>
+
+                <div class="flex justify-center mb-3">
+                    <div class="relative">
+                        <img id="weatherIcon" src="" alt="Ikon Cuaca" class="w-24 h-24 sm:w-28 sm:h-28 drop-shadow-xl animate-slow-bounce" />
+                        <div class="absolute inset-0 bg-yellow-300/20 rounded-full blur-2xl -z-10 scale-75"></div>
+                    </div>
+                </div>
+
+                <div class="text-center mb-1">
+                    <span id="temp" class="text-6xl sm:text-7xl font-black text-indigo-900 tracking-tighter">27</span>
+                    <span class="text-2xl font-bold text-indigo-600 align-top ml-0.5">°C</span>
+                </div>
+
+                <p class="text-center text-gray-500 text-sm mb-5">
+                    Terasa seperti <span id="feelsLike" class="font-semibold text-gray-700">28</span>°C
+                </p>
+
+                <div class="border-t border-gray-200/70 my-5"></div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="metric-card bg-gradient-to-br from-blue-50 to-blue-100/50 p-4 rounded-2xl flex items-center gap-3 border border-blue-100/50">
+                        <div class="w-10 h-10 rounded-xl bg-blue-500 flex items-center justify-center shadow-lg shadow-blue-500/30 shrink-0">
+                            <i class="fa-solid fa-droplet text-white text-lg"></i>
+                        </div>
+                        <div>
+                            <p class="text-[10px] text-gray-500 font-medium uppercase tracking-wider">Humidity</p>
+                            <p id="humidity" class="text-base sm:text-lg font-bold text-gray-800">85%</p>
+                        </div>
+                    </div>
+
+                    <div class="metric-card bg-gradient-to-br from-teal-50 to-teal-100/50 p-4 rounded-2xl flex items-center gap-3 border border-teal-100/50">
+                        <div class="w-10 h-10 rounded-xl bg-teal-500 flex items-center justify-center shadow-lg shadow-teal-500/30 shrink-0">
+                            <i class="fa-solid fa-wind text-white text-lg"></i>
+                        </div>
+                        <div>
+                            <p class="text-[10px] text-gray-500 font-medium uppercase tracking-wider">Angin</p>
+                            <p id="windSpeed" class="text-base sm:text-lg font-bold text-gray-800">3.2 m/s</p>
+                        </div>
+                    </div>
+
+                    <div class="metric-card bg-gradient-to-br from-orange-50 to-orange-100/50 p-4 rounded-2xl flex items-center gap-3 border border-orange-100/50">
+                        <div class="w-10 h-10 rounded-xl bg-orange-500 flex items-center justify-center shadow-lg shadow-orange-500/30 shrink-0">
+                            <i class="fa-solid fa-gauge-high text-white text-lg"></i>
+                        </div>
+                        <div>
+                            <p class="text-[10px] text-gray-500 font-medium uppercase tracking-wider">Tekanan</p>
+                            <p id="pressure" class="text-base sm:text-lg font-bold text-gray-800">1012 hPa</p>
+                        </div>
+                    </div>
+
+                    <div class="metric-card bg-gradient-to-br from-purple-50 to-purple-100/50 p-4 rounded-2xl flex items-center gap-3 border border-purple-100/50">
+                        <div class="w-10 h-10 rounded-xl bg-purple-500 flex items-center justify-center shadow-lg shadow-purple-500/30 shrink-0">
+                            <i class="fa-solid fa-eye text-white text-lg"></i>
+                        </div>
+                        <div>
+                            <p class="text-[10px] text-gray-500 font-medium uppercase tracking-wider">Visibilitas</p>
+                            <p id="visibility" class="text-base sm:text-lg font-bold text-gray-800">10 km</p>
+                        </div>
+                    </div>
+
+                    <div class="metric-card bg-gradient-to-br from-rose-50 to-rose-100/50 p-4 rounded-2xl flex items-center gap-3 border border-rose-100/50">
+                        <div class="w-10 h-10 rounded-xl bg-rose-500 flex items-center justify-center shadow-lg shadow-rose-500/30 shrink-0">
+                            <i class="fa-solid fa-temperature-half text-white text-lg"></i>
+                        </div>
+                        <div>
+                            <p class="text-[10px] text-gray-500 font-medium uppercase tracking-wider">Suhu Max/Min</p>
+                            <p id="tempMinMax" class="text-base sm:text-lg font-bold text-gray-800">30° / 25°</p>
+                        </div>
+                    </div>
+
+                    <div class="metric-card bg-gradient-to-br from-sky-50 to-sky-100/50 p-4 rounded-2xl flex items-center gap-3 border border-sky-100/50">
+                        <div class="w-10 h-10 rounded-xl bg-sky-400 flex items-center justify-center shadow-lg shadow-sky-400/30 shrink-0">
+                            <i class="fa-solid fa-cloud text-white text-lg"></i>
+                        </div>
+                        <div>
+                            <p class="text-[10px] text-gray-500 font-medium uppercase tracking-wider">Awan</p>
+                            <p id="clouds" class="text-base sm:text-lg font-bold text-gray-800">40%</p>
+                        </div>
+                    </div>
+
+                    <div class="metric-card col-span-2 bg-gradient-to-br from-amber-50 to-amber-100/50 p-4 rounded-2xl flex items-center justify-around border border-amber-100/50">
+                        <div class="flex items-center gap-2">
+                            <i class="fa-solid fa-sun text-amber-500 text-xl animate-pulse"></i>
+                            <div>
+                                <p class="text-[9px] text-gray-500 font-medium uppercase tracking-wider">Terbit</p>
+                                <p id="sunrise" class="text-sm font-bold text-gray-800">05:45</p>
+                            </div>
+                        </div>
+                        <div class="h-8 w-[1px] bg-amber-200"></div>
+                        <div class="flex items-center gap-2">
+                            <i class="fa-solid fa-moon text-indigo-500 text-xl"></i>
+                            <div>
+                                <p class="text-[9px] text-gray-500 font-medium uppercase tracking-wider">Terbenam</p>
+                                <p id="sunset" class="text-sm font-bold text-gray-800">17:55</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <p class="text-center text-[10px] text-gray-400 mt-5" id="updateTime"></p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            // API Key Anda yang baru
+            const API_KEY = '10a88edbbcc9d6bf340c8bde1ebcd0b9';
+            const BASE_URL = 'https://api.openweathermap.org/data/2.5/weather';
+
+            // REFERENSI DOM
+            const mainBody = document.getElementById('mainBody');
+            const cityInput = document.getElementById('cityInput');
+            const searchBtn = document.getElementById('searchBtn');
+            const loadingEl = document.getElementById('loading');
+            const errorEl = document.getElementById('errorMessage');
+            const errorText = document.getElementById('errorText');
+            const weatherResult = document.getElementById('weatherResult');
+
+            const cityNameEl = document.getElementById('cityName');
+            const weatherDescEl = document.getElementById('weatherDesc');
+            const weatherIconEl = document.getElementById('weatherIcon');
+            const tempEl = document.getElementById('temp');
+            const feelsLikeEl = document.getElementById('feelsLike');
+            const humidityEl = document.getElementById('humidity');
+            const windSpeedEl = document.getElementById('windSpeed');
+            const pressureEl = document.getElementById('pressure');
+            const visibilityEl = document.getElementById('visibility');
+            const updateTimeEl = document.getElementById('updateTime');
+
+            // DOM Baru untuk 3 Fitur tambahan
+            const tempMinMaxEl = document.getElementById('tempMinMax');
+            const cloudsEl = document.getElementById('clouds');
+            const sunriseEl = document.getElementById('sunrise');
+            const sunsetEl = document.getElementById('sunset');
+
+            function setDynamicBackground(weatherMain) {
+                const backgroundMap = {
+                    'Clear': 'linear-gradient(135deg, #f6d365 0%, #fda085 50%, #fbc2eb 100%)',
+                    'Clouds': 'linear-gradient(135deg, #bdc3c7 0%, #8e9eab 50%, #667eea 100%)',
+                    'Rain': 'linear-gradient(135deg, #373b44 0%, #4286f4 50%, #373b44 100%)',
+                    'Drizzle': 'linear-gradient(135deg, #606c88 0%, #3f4c6b 50%, #4ca1af 100%)',
+                    'Thunderstorm': 'linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%)',
+                    'Snow': 'linear-gradient(135deg, #e6e9f0 0%, #eef1f5 50%, #c9d6e2 100%)',
+                    'Mist': 'linear-gradient(135deg, #cfd9df 0%, #e2ebf0 50%, #b8c6d4 100%)',
+                    'Haze': 'linear-gradient(135deg, #cfd9df 0%, #e2ebf0 50%, #b8c6d4 100%)',
+                    'Fog': 'linear-gradient(135deg, #d7d2cc 0%, #b5bfc8 50%, #9aa3ad 100%)',
+                };
+                const defaultBg = 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)';
+                mainBody.style.background = backgroundMap[weatherMain] || defaultBg;
+                mainBody.style.color = (weatherMain === 'Snow') ? '#1a1a2e' : '';
+            }
+
+            // Fungsi Pembantu Konversi Jam (Sunrise/Sunset)
+            function formatUnixTime(unixTimestamp) {
+                const date = new Date(unixTimestamp * 1000);
+                return date.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+            }
+
+            async function fetchWeather(cityName) {
+                if (!cityName || cityName.trim() === '') {
+                    showError('Silakan masukkan nama kota terlebih dahulu.');
+                    return;
+                }
+
+                hideElement(weatherResult);
+                hideElement(errorEl);
+                showElement(loadingEl);
+
+                const apiUrl = `${BASE_URL}?q=${encodeURIComponent(cityName.trim())}&appid=${API_KEY}&units=metric&lang=id`;
+
+                try {
+                    const response = await fetch(apiUrl);
+                    if (!response.ok) {
+                        if (response.status === 404) throw new Error('Kota tidak ditemukan. Periksa ejaan kembali.');
+                        if (response.status === 401) throw new Error('API Key tidak valid / belum aktif.');
+                        throw new Error(`Kesalahan server (${response.status}).`);
+                    }
+
+                    const data = await response.json();
+                    displayWeatherData(data);
+
+                } catch (error) {
+                    showError(error.message);
+                } finally {
+                    hideElement(loadingEl);
+                }
+            }
+
+            function displayWeatherData(data) {
+                cityNameEl.textContent = `${data.name}, ${data.sys.country}`;
+                weatherDescEl.textContent = data.weather[0].description;
+                tempEl.textContent = Math.round(data.main.temp);
+                feelsLikeEl.textContent = Math.round(data.main.feels_like);
+                humidityEl.textContent = `${data.main.humidity}%`;
+                windSpeedEl.textContent = `${data.wind.speed} m/s`;
+                pressureEl.textContent = `${data.main.pressure} hPa`;
+                
+                const visKm = (data.visibility / 1000).toFixed(1);
+                visibilityEl.textContent = `${visKm} km`;
+
+                // INPUT DATA BARU KE UI
+                tempMinMaxEl.textContent = `${Math.round(data.main.temp_max)}° / ${Math.round(data.main.temp_min)}°`;
+                cloudsEl.textContent = `${data.clouds.all}%`;
+                sunriseEl.textContent = formatUnixTime(data.sys.sunrise);
+                sunsetEl.textContent = formatUnixTime(data.sys.sunset);
+
+                const iconCode = data.weather[0].icon;
+                weatherIconEl.src = `https://openweathermap.org/img/wn/${iconCode}@4x.png`;
+                weatherIconEl.alt = data.weather[0].description;
+
+                const now = new Date();
+                updateTimeEl.textContent = `Update terakhir: ${now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}`;
+
+                setDynamicBackground(data.weather[0].main);
+                showElement(weatherResult);
+
+                weatherResult.classList.remove('animate-fade-in-up');
+                void weatherResult.offsetWidth; // Force reflow
+                weatherResult.classList.add('animate-fade-in-up');
+                weatherResult.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+
+            function showError(message) {
+                errorText.textContent = message;
+                showElement(errorEl);
+                errorEl.classList.remove('animate-fade-in-up');
+                void errorEl.offsetWidth;
+                errorEl.classList.add('animate-fade-in-up');
+            }
+
+            function showElement(el) { el.classList.remove('hidden'); }
+            function hideElement(el) { el.classList.add('hidden'); }
+
+            searchBtn.addEventListener('click', () => fetchWeather(cityInput.value));
+            cityInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') fetchWeather(cityInput.value); });
+            cityInput.focus();
+        })();
+    </script>
+</body>
+</html>
